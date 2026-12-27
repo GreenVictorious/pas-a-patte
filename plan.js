@@ -13,7 +13,7 @@ const BAND = {
   chiot:  { n: "chiot", sec: 60, t: "Séances d'une minute par exercice : il apprend vite, mais se fatigue vite aussi. Avant la fin de ses vaccins, demande à ton véto où il peut sortir." },
   ado:    { n: "ado", sec: 90, t: "C'est l'âge où l'on croit qu'il a tout oublié. C'est normal : garde des séances courtes et ne monte pas trop vite la difficulté." },
   adulte: { n: "adulte", sec: 120, t: "Il a la concentration pour progresser. Une habitude ancienne demande simplement plus de répétitions." },
-  senior: { n: "senior", sec: 75, t: "On peut apprendre à tout âge. Travaille sur un sol qui ne glisse pas, sans sauts, et laisse-le debout s'il n'aime plus s'asseoir." },
+  senior: { n: "senior", sec: 75, t: "On peut apprendre à tout âge. Travaille sur un sol qui ne glisse pas, sans sauts, et laisse-{le/la} debout s'il n'aime plus s'asseoir." },
 };
 const ageText = d => { const m = months(d); if (m < 24) return m + " mois"; return Math.floor(m / 12) + " ans"; };
 
@@ -68,5 +68,11 @@ function daily(dog, date, log) {
     }
     return { slot: j, n: name, items: it.map(k => easier(k, log)) };
   });
+}
+// Jour sans entraînement : jour de repos fixe, ou jour noté dans le journal.
+function offDay(dog, key, all) {
+  const o = all.find(l => l.kind === "off" && l.dog === dog.id && l.d === key);
+  if (o) return o.on ? null : { why: o.why || "Repos", id: o.id, by: o.by };
+  return (dog.rest || []).includes(new Date(key + "T12:00").getDay()) ? { why: "Jour de repos habituel" } : null;
 }
 if (typeof module !== "undefined") module.exports = { makePlan, daily, easier, band, exOf, lvOf };

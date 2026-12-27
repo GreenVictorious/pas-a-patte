@@ -1,6 +1,6 @@
 // À chaque publication, changer ce numéro : les téléphones prendront la nouvelle version.
-const V = "pas-a-patte-3";
-const FILES = ["./", "index.html", "style.css", "config.js", "data.js", "plan.js", "dog.js", "store.js", "app.js",
+const V = "pas-a-patte-4";
+const FILES = ["./", "index.html", "style.css", "config.js", "data.js", "plan.js", "dog.js", "scenes.js", "store.js", "app.js",
   "manifest.webmanifest", "fonts/gabarito.woff2", "fonts/atkinson.woff2", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));

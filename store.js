@@ -29,8 +29,9 @@ function mergeRec(col, id, r) {
 // Ce qui vient d'ailleurs (foyer, sauvegarde collée) est vérifié avant d'entrer.
 function valid(col, r) {
   const key = k => typeof k === "string" && EX[exOf(k)] && !!EX[exOf(k)].l[lvOf(k) - 1], day = d => /^\d{4}-\d\d-\d\d$/.test(d);
-  if (col === "dogs") return typeof r.n === "string" && TYPES[r.type] && (!r.type2 || TYPES[r.type2]) && (!r.start || day(r.start)) && "pmg".includes(r.size) && r.size && COATS[r.coat] && !isNaN(new Date(r.birth)) && [1, 2, 3].includes(r.time)
+  if (col === "dogs") return typeof r.n === "string" && TYPES[r.type] && (!r.type2 || TYPES[r.type2]) && (!r.start || day(r.start)) && (!r.sex || "mf".includes(r.sex)) && (!r.photo || /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,120000}$/.test(r.photo)) && (!r.rest || Array.isArray(r.rest)) && (!r.lk || Object.entries(r.lk).every(([k, v]) => ({ ears: EARS, fur: FURS, mark: MARKS })[k]?.[v])) && "pmg".includes(r.size) && r.size && COATS[r.coat] && !isNaN(new Date(r.birth)) && [1, 2, 3].includes(r.time)
     && r.goals && Object.keys(r.goals).every(g => GOALS[g]) && Array.isArray(r.plan) && r.plan.every(s => Array.isArray(s.items) && s.items.every(key)) && Number.isInteger(r.stage) && r.stage >= 0;
+  if (col === "log" && r.kind) return typeof r.dog === "string" && day(r.d) && typeof r.t === "number" && (r.kind === "off" || r.kind === "note" && typeof r.txt === "string" && [0, 1, 2, 3].includes(r.mood) || r.kind === "mes" && r.g && Object.entries(r.g).every(([g, v]) => GOALS[g] && [0, 1, 2, 3].includes(v)));
   if (col === "log") return typeof r.dog === "string" && key(r.k) && [0, 1, 2].includes(r.r) && day(r.d) && typeof r.t === "number";
   if (col === "sess") return typeof r.dog === "string" && day(r.d) && Number.isInteger(r.s) && typeof r.t === "number";
   return typeof r.n === "string";
