@@ -1,0 +1,16 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "foyers": {
+      "$code": {
+        ".read": "$code.matches(/^[a-z2-9]{24}$/)",
+        ".write": "$code.matches(/^[a-z2-9]{24}$/)",
+        "$col": {
+          ".validate": "$col.matches(/^(dogs|log|sess|mem)$/)",
+          "$id": { ".validate": "newData.hasChild('u') && newData.child('u').isNumber()" }
+        }
+      }
+    }
+  }
+}
