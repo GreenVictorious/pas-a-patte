@@ -1,5 +1,5 @@
 // À chaque publication, changer ce numéro : les téléphones prendront la nouvelle version.
-const V = "pas-a-patte-2";
+const V = "pas-a-patte-3";
 const FILES = ["./", "index.html", "style.css", "config.js", "data.js", "plan.js", "dog.js", "store.js", "app.js",
   "manifest.webmanifest", "fonts/gabarito.woff2", "fonts/atkinson.woff2", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => {

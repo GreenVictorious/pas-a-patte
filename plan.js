@@ -18,12 +18,12 @@ const BAND = {
 const ageText = d => { const m = months(d); if (m < 24) return m + " mois"; return Math.floor(m / 12) + " ans"; };
 
 // Construit les étapes : 1 exercice d'autocontrôle, 1 exercice lié aux objectifs, 1 exercice de calme.
-function makePlan(goals, type, known = []) {
+function makePlan(goals, type, known = [], type2 = "") {
   const placed = new Set(known), all = new Set(known);
   const uniq = a => a.filter(k => !all.has(k) && all.add(k));
   const core = uniq(CORE), goal = [], lists = goals.map(g => [...GOALS[g].q]);
   while (lists.some(l => l.length)) lists.forEach(l => { const k = l.shift(); if (k) goal.push(...uniq([k])); });
-  const calm = uniq(CALM), fill = uniq([...TYPES[type].f, ...FILL]);
+  const calm = uniq(CALM), fill = uniq([...TYPES[type].f, ...(type2 ? TYPES[type2].f : []), ...FILL]);
   const ok = (k, st) => !st.some(x => exOf(x) === exOf(k)) && (lvOf(k) === 1 || placed.has(exOf(k) + "-" + (lvOf(k) - 1))) && (!NEEDS[k] || placed.has(NEEDS[k]));
   const plan = [], twoGoalSlots = goal.length > 8;
   while ((core.length || goal.length) && plan.length < 14) {
@@ -52,6 +52,7 @@ function easier(k, log) {
 const SLOTS = { 1: ["Séance du jour"], 2: ["Séance du matin", "Séance du soir"], 3: ["Séance du matin", "Séance de l'après-midi", "Séance du soir"] };
 // Ne dépend que du chien et de la date : tous les téléphones du foyer affichent la même chose.
 function daily(dog, date, log) {
+  if (dog.start && ymd(date) < dog.start) return [];
   if (date.getDay() === 0) return [{ slot: 0, n: "Jour léger", light: true, items: ["calme-1", "cherche-1"] }];
   const n = dayNum(date), top = {};
   dog.plan.slice(0, dog.stage).forEach(s => s.items.forEach(k => { top[exOf(k)] = k; }));

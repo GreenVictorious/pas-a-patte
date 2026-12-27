@@ -21,6 +21,11 @@ const look = d => ({ coat: d.coat, ears: d.ears || TYPES[d.type].ears, short: d.
 const title = k => EX[exOf(k)].n;
 const level = k => EX[exOf(k)].l[lvOf(k) - 1];
 const lvTxt = k => EX[exOf(k)].l.length > 1 ? "niveau " + lvOf(k) : "";
+const breedTxt = d => d.breed2 ? d.breed + " croisé " + d.breed2 : d.breed || TYPES[d.type].n;
+const dayTxt = k => { const x = new Date(k + "T12:00"); return DAYS[x.getDay()] + " " + x.getDate() + " " + MON[x.getMonth()]; };
+const waiting = d => d.start && ymd(new Date()) < d.start;
+const stepLi = s => `<li><b>${s[0]}</b><span>${s[1]}</span></li>`;
+const errs = e => `<ul class="no">${e.e.map(x => `<li>${x}</li>`).join("")}</ul>`;
 const byTxt = s => s.by === S.me ? "Fait par toi à " + hour(s.t) : "Fait par " + name(s.by) + " à " + hour(s.t);
 // Espaces insécables de la typographie française, dans le texte seulement.
 const nb = t => t.replace(/« /g, "«\u00a0").replace(/ ([»!?:;])/g, "\u00a0$1");
@@ -47,7 +52,7 @@ function changed(news) {
 /* ---------- Écrans ---------- */
 const top_ = (t, sub = "") => `<header class="bar"><button class="ico" data-a="back" aria-label="Retour">${I(ICO.back)}</button><div><h1>${t}</h1>${sub && `<p>${sub}</p>`}</div></header>`;
 const pills = d => dogs().length > 1 ? `<div class="pills scroll">${dogs().map(x => `<button data-a="cur" data-v="${x.id}" aria-pressed="${x.id === d.id}">${faceSVG(look(x))}${esc(x.n)}${dayDone(x) ? I(ICO.ok) : ""}</button>`).join("")}</div>` : "";
-const dayDone = d => { const p = daily(d, new Date(), logs(d.id)), s = sess(d.id, ymd(new Date())); return p.every(x => s.some(y => y.s === x.slot)); };
+const dayDone = d => { const p = daily(d, new Date(), logs(d.id)), s = sess(d.id, ymd(new Date())); return p.length > 0 && p.every(x => s.some(y => y.s === x.slot)); };
 
 const PAGES = {
   bienvenue: () => `<main class="hello"><div class="sky">${dogSVG({ coat: "sable", ears: "down" })}</div><section>
@@ -58,18 +63,19 @@ const PAGES = {
 
   jour() {
     const d = dog(), now = new Date(), key = day || ymd(now), date = new Date(key + "T12:00"), today = key === ymd(now), past = key < ymd(now);
-    const lg = logs(d.id), pr = daily(d, date, lg), done = sess(d.id, key), left = pr.filter(p => !done.some(s => s.s === p.slot)), asleep = today && !left.length;
+    const lg = logs(d.id), pr = daily(d, date, lg), done = sess(d.id, key), left = pr.filter(p => !done.some(s => s.s === p.slot)), wait = d.start && key < d.start, asleep = today && !wait && !left.length;
     const mon = addDays(date, -((date.getDay() + 6) % 7)), ready = today && stageReady(d, lg), tip = TIPS[dayNum(date) % TIPS.length];
-    const head = past ? (done.length ? "Séance faite" : "Pas de séance ce jour-là") : !today ? "Au programme" : asleep ? esc(d.n) + " a bien travaillé" : left.length < pr.length ? "Encore " + left.length + " séance" + (left.length > 1 ? "s" : "") : "La séance " + esc(de(d.n));
+    const head = wait ? (today ? "On commence " + (key === ymd(addDays(new Date(d.start + "T12:00"), -1)) ? "demain" : dayTxt(d.start)) : "Pas encore commencé") : past ? (done.length ? "Séance faite" : "Pas de séance ce jour-là") : !today ? "Au programme" : asleep ? esc(d.n) + " a bien travaillé" : left.length < pr.length ? "Encore " + left.length + " séance" + (left.length > 1 ? "s" : "") : "La séance " + esc(de(d.n));
     const mins = its => Math.max(2, Math.round(its.length * BAND[band(d)].sec / 60));
     return `<div class="sky">${pills(d)}${dogSVG({ ...look(d), sleep: asleep })}</div><main>
     <div class="week">${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(mon, i), k = ymd(x), n = sess(d.id, k).length; return `<button data-a="day" data-v="${k}" aria-pressed="${k === key}" aria-label="${DAYS[x.getDay()]} ${x.getDate()}, ${n ? n + " séance(s) faite(s)" : "rien de fait"}"><small>${DAYS[x.getDay()].slice(0, 3)}</small><b>${x.getDate()}</b><i class="${n ? "on" : ""}"></i></button>`; }).join("")}</div>
     <h1>${head}</h1><p class="sub">${cap(DAYS[date.getDay()])} ${date.getDate()} ${MON[date.getMonth()]}${today ? "" : ` · <button class="link" data-a="day" data-v="">Revenir à aujourd'hui</button>`}</p>
     ${ready ? `<section class="next"><h2>${d.stage + 1 < d.plan.length ? "Prêt pour l'étape " + (d.stage + 2) : "Dernière étape réussie"}</h2><p>Les exercices de l'étape ${d.stage + 1} sont acquis.</p><button class="cta" data-a="open" data-v="check">On avance</button></section>` : ""}
-    ${past ? dayLog(d, key) : pr.map(p => { const s = done.find(x => x.s === p.slot); return s ? `<section class="done">${I(ICO.ok)}<div><h2>${p.n}</h2><p>${esc(byTxt(s))}</p></div><button class="link" data-a="unsess" data-v="${s.id}">Annuler</button></section>`
+    ${wait ? (today ? prep(d) : "") : past ? dayLog(d, key) : pr.map(p => { const s = done.find(x => x.s === p.slot); return s ? `<section class="done">${I(ICO.ok)}<div><h2>${p.n}</h2><p>${esc(byTxt(s))}</p></div><button class="link" data-a="unsess" data-v="${s.id}">Annuler</button></section>`
       : `<section class="todo"><div class="row"><h2>${p.n}</h2><span>${mins(p.items)} min</span></div><ul>${p.items.map(k => `<li><button data-a="ex" data-v="${k}"><b>${title(k)}</b><small>${level(k).g}</small></button></li>`).join("")}</ul>
       ${today ? `<button class="${p === left[0] ? "cta" : "alt"}" data-a="start" data-v="${p.slot}">Commencer</button>` : ""}</section>`; }).join("")}
-    ${today && dogs().length > 1 ? `<section class="todo"><div class="row"><h2>Tous ensemble</h2><span>en plus</span></div><ul>${[1, 2].map(n => `<li><button data-a="ex" data-v="chacun-${n}"><b>${EX.chacun.n}, niveau ${n}</b><small>${EX.chacun.l[n - 1].g}</small></button></li>`).join("")}</ul></section>` : ""}
+    ${today && !wait && !lg.length ? `<button class="alt" data-a="open" data-v="guide">À lire avant la première séance</button>${dogs().some(x => !logs(x.id).length) ? `<button class="link" data-a="open" data-v="depart">Commencer un autre jour</button>` : ""}` : ""}
+    ${today && !wait && d.stage > 1 && dogs().length > 1 ? `<section class="todo"><div class="row"><h2>Tous ensemble</h2><span>en plus</span></div><ul>${[1, 2].map(n => `<li><button data-a="ex" data-v="chacun-${n}"><b>${EX.chacun.n}, niveau ${n}</b><small>${EX.chacun.l[n - 1].g}</small></button></li>`).join("")}</ul></section>` : ""}
     ${today ? `<button class="sos" data-a="open" data-v="sos">Il déborde, là, maintenant</button><aside><h2>${tip[0]}</h2><p>${tip[1]}</p></aside>` : ""}</main>`;
   },
 
@@ -77,13 +83,13 @@ const PAGES = {
     const d = dog(), lg = logs(d.id), b = BAND[band(d)], T = TYPES[d.type];
     return `<div class="sky flat">${pills(d)}<h1>Le plan ${esc(de(d.n))}</h1><p>${d.stage < d.plan.length ? `Étape ${d.stage + 1} sur ${d.plan.length}. Compte environ une semaine par étape, davantage si besoin.` : "Toutes les étapes sont faites. On entretient !"}</p><div class="track" aria-hidden="true">${d.plan.map((_, i) => `<i class="${i < d.stage ? "ok" : i === d.stage ? "on" : ""}"></i>`).join("")}</div></div><main>
     ${d.bite ? BITE : ""}
-    <details class="why"><summary>Pourquoi ce plan</summary><p><b>Son âge.</b> ${b.t}</p><p><b>Son type : ${T.n.toLowerCase()}.</b> ${T.t}</p>${d.short ? "<p><b>Son nez court.</b> Il chauffe et s'essouffle vite : séances au frais, pauses fréquentes, et on arrête s'il souffle bruyamment.</p>" : ""}<p><b>Ses objectifs.</b> ${Object.keys(d.goals).map(g => GOALS[g].n).join(", ")}.</p><p>La race donne une tendance, pas un caractère : c'est ton chien qui a le dernier mot.</p></details>
+    <details class="why"><summary>Pourquoi ce plan</summary><p><b>Son âge.</b> ${b.t}</p><p><b>Son type : ${T.n.toLowerCase()}.</b> ${T.t}</p>${d.type2 && d.type2 !== d.type ? `<p><b>Son autre origine : ${TYPES[d.type2].n.toLowerCase()}.</b> ${TYPES[d.type2].t}</p>` : ""}${d.size === "p" ? "<p><b>Son petit gabarit.</b> Travaille accroupi ou assis par terre : te pencher au-dessus peut l'impressionner. Friandises minuscules, harnais plutôt que collier, et mêmes règles que pour un grand.</p>" : ""}${d.short ? "<p><b>Son nez court.</b> Il chauffe et s'essouffle vite : séances au frais, pauses fréquentes, et on arrête s'il souffle bruyamment.</p>" : ""}<p><b>Ses objectifs.</b> ${Object.keys(d.goals).map(g => GOALS[g].n).join(", ")}.</p><p>La race donne une tendance, pas un caractère : c'est ton chien qui a le dernier mot.</p></details>
     <ol class="stages">${d.plan.map((s, i) => `<li class="${i < d.stage ? "ok" : i === d.stage ? "on" : ""}"><h2>Étape ${i + 1}</h2>${s.items.map(k => `<button data-a="ex" data-v="${k}"><span><b>${title(k)}</b><small>${lvTxt(k)}</small></span>${i <= d.stage ? dots(wins(lg, k)) : ""}</button>`).join("")}${i === d.stage ? `<button class="${stageReady(d, lg) ? "cta" : "link"}" data-a="open" data-v="check">${stageReady(d, lg) ? "Passer à la suite" : "Il sait déjà faire, passer à la suite"}</button>` : ""}</li>`).join("")}</ol>
     ${d.stage ? `<button class="link" data-a="prev">Revenir à l'étape précédente</button>` : ""}
     <button class="alt" data-a="edit" data-v="${d.id}">Modifier ${esc(d.n)} ou ses objectifs</button></main>`;
   },
 
-  exos: () => `<div class="sky flat"><h1>Les exercices</h1><p>Tous accessibles, même hors du plan.</p></div><main><ul class="lib">${Object.entries(EX).map(([k, e]) => `<li><button data-a="ex" data-v="${k}-1"><b>${e.n}</b><small>${e.w}</small></button></li>`).join("")}</ul></main>`,
+  exos: () => `<div class="sky flat"><h1>Les exercices</h1><p>À quoi ils servent et comment les faire, pas à pas.</p></div><main><button class="alt" data-a="open" data-v="guide">Les bases à connaître</button><ul class="lib">${Object.entries(EX).map(([k, e]) => `<li><button data-a="ex" data-v="${k}-1"><b>${e.n}</b><small>${e.w}</small></button></li>`).join("")}</ul></main>`,
 
   suivi() {
     const d = dog(), lg = logs(d.id), ss = sess(d.id), base = new Date(new Date().getFullYear(), new Date().getMonth() + month, 1, 12), y = base.getFullYear(), m = base.getMonth(), n = new Date(y, m + 1, 0).getDate(), off = (base.getDay() + 6) % 7;
@@ -100,7 +106,7 @@ const PAGES = {
   foyer() {
     const st = { on: "À jour avec le foyer", wait: "Connexion…", err: "Hors ligne : tout est gardé ici et partira dès que possible", off: "" }[Sync.state], me = (S.rec.mem[S.me] || {}).n || "", mem = list("mem");
     return `<div class="sky flat"><h1>Le foyer</h1><p>Tes chiens, et ceux qui s'en occupent avec toi.</p></div><main>
-    <section><h2>Les chiens</h2><ul class="lib">${dogs().map(d => `<li><button class="dg" data-a="edit" data-v="${d.id}">${faceSVG(look(d))}<span><b>${esc(d.n)}</b><small>${esc(d.breed || TYPES[d.type].n)}, ${ageText(d)}</small></span>${I(ICO.edit)}</button></li>`).join("")}</ul><button class="alt" data-a="new">Ajouter un chien</button></section>
+    <section><h2>Les chiens</h2><ul class="lib">${dogs().map(d => `<li><button class="dg" data-a="edit" data-v="${d.id}">${faceSVG(look(d))}<span><b>${esc(d.n)}</b><small>${esc(breedTxt(d))}, ${ageText(d)}</small></span>${I(ICO.edit)}</button></li>`).join("")}</ul><button class="alt" data-a="new">Ajouter un chien</button></section>
     <section><h2>Partager avec ton foyer</h2>
     ${!DB_URL ? `<p>Le partage entre téléphones n'est pas encore branché dans cette version. Tout le reste fonctionne, et tes données restent sur ce téléphone.</p>`
       : `<label for="me">Ton prénom</label><input id="me" maxlength="20" value="${esc(me)}" autocomplete="given-name" placeholder="Pour savoir qui a fait la séance">
@@ -120,19 +126,21 @@ const PAGES = {
     ${dogs().length ? `<p class="sub">Les chiens déjà sur ce téléphone seront ajoutés au foyer.</p>` : ""}<p class="err" role="alert">${msg}</p><button class="cta" data-a="join">Rejoindre</button></main>`,
 
   form() {
-    const f = S.draft, st = f.step, hits = sel.breed ? BREEDS.filter(b => plain(b.n).includes(plain(f.breed))).slice(0, 6) : [];
+    const f = S.draft, st = f.step;
     const radio = (n, o) => `<div class="chips">${o.map(([v, t]) => `<button data-a="set" data-k="${n}" data-v="${v}" aria-pressed="${String(f[n]) === String(v)}">${t}</button>`).join("")}</div>`;
     const known = BREEDS.some(b => b.n === f.breed);
     return `${top_(f.id ? "Modifier " + esc(f.was) : "Ton chien", `${st + 1} sur 3`)}<main class="form">
     ${[`<div class="pre">${dogSVG({ coat: f.coat, ears: f.ears || TYPES[f.type || "retriever"].ears, short: f.short })}</div>
       <label for="fn">Son nom</label><input id="fn" data-f="n" maxlength="24" value="${esc(f.n)}" autocomplete="off">
-      <label for="fb">Sa race</label><input id="fb" data-f="breed" value="${esc(f.breed)}" autocomplete="off" placeholder="Golden, malinois, croisé…"><div id="hits">${hitsHTML(hits)}</div>
-      ${known ? "" : `<p class="q">Croisé ou race absente : à quoi ressemble-t-il le plus ?</p>${radio("type", Object.entries(TYPES).map(([k, t]) => [k, t.n]))}<p class="q">Son gabarit adulte</p>${radio("size", [["p", "Petit, moins de 10 kg"], ["m", "Moyen"], ["g", "Grand, plus de 25 kg"]])}`}
+      <label for="fb">Sa race</label><input id="fb" data-f="breed" value="${esc(f.breed)}" autocomplete="off" placeholder="Golden, malinois, croisé…"><div class="hits" id="hits-breed"></div>
+      ${f.mix ? `<label for="fb2">Croisé avec</label><input id="fb2" data-f="breed2" value="${esc(f.breed2)}" autocomplete="off" placeholder="Sa deuxième race"><div class="hits" id="hits-breed2"></div>` : ""}<button class="link start" data-a="mix">${f.mix ? "Finalement, une seule race" : "C'est un croisé de deux races"}</button>
+      ${known ? "" : `<p class="q">Race inconnue ou absente de la liste : à quoi ressemble-t-il le plus ?</p>${radio("type", Object.entries(TYPES).map(([k, t]) => [k, t.n]))}<p class="q">Son gabarit adulte</p>${radio("size", [["p", "Petit, moins de 10 kg"], ["m", "Moyen"], ["g", "Grand, plus de 25 kg"]])}`}
       <label for="fa">Son âge</label><div class="age"><input id="fa" data-f="age" type="number" inputmode="numeric" min="1" max="240" value="${esc(f.age)}">${radio("unit", [["m", "mois"], ["y", "ans"]])}</div>
       <p class="q">Sa robe</p><div class="chips coats">${Object.entries(COATS).map(([k, c]) => `<button data-a="set" data-k="coat" data-v="${k}" aria-pressed="${f.coat === k}"><i style="background:${c.a}"></i>${c.n}</button>`).join("")}</div>
       <p class="q">Ses oreilles</p>${radio("ears", [["up", "Dressées"], ["half", "Semi-dressées"], ["down", "Tombantes"]])}`,
       `<h2>Qu'est-ce qui coince ?</h2><p class="sub">Choisis jusqu'à trois objectifs. L'autocontrôle est toujours dans le plan.</p><ul class="goals">${Object.entries(GOALS).map(([k, g]) => { const on = f.goals[k]; return `<li class="${on ? "on" : ""}"><button data-a="goal" data-v="${k}" aria-pressed="${!!on}"><b>${g.n}</b><small>${g.d}</small></button>${on ? `<div class="chips">${[1, 2, 3].map(i => `<button data-a="freq" data-k="${k}" data-v="${i}" aria-pressed="${on === i}">${LV[i]}</button>`).join("")}</div>` : ""}</li>`; }).join("")}</ul>`,
       `<h2>Combien de temps par jour ?</h2>${radio("time", [["1", "Environ 5 min, une séance"], ["2", "Environ 10 min, deux séances"], ["3", "Environ 15 min, trois séances"]])}<p class="sub">Une petite séance tous les jours vaut mieux qu'une longue le week-end. Le dimanche est toujours léger.</p>
+      ${f.id && logs(f.id).length ? "" : `<label for="fs">Premier jour</label><input id="fs" type="date" data-f="start" min="${ymd(new Date())}" value="${esc(f.start || ymd(new Date()))}">`}
       <h2>A-t-il déjà mordu, ou menacé quelqu'un ou un autre chien ?</h2>${radio("bite", [["0", "Non"], ["1", "Oui"]])}${+f.bite ? BITE : ""}`][st]}
     <p class="err" role="alert">${msg}</p><button class="cta" data-a="nextstep">${st < 2 ? "Continuer" : f.id ? "Enregistrer" : "Créer son plan"}</button>
     ${f.id && !st ? `<button class="link danger" data-a="ask" data-v="deldog">Supprimer ${esc(f.was)}</button>` : ""}</main>`;
@@ -140,13 +148,17 @@ const PAGES = {
 
   ex() {
     const id = exOf(V.k), e = EX[id], n = lvOf(V.k), l = e.l[n - 1], d = dog();
-    return `${top_(e.n)}<main><p class="lead">${e.w}</p>${e.l.length > 1 ? `<div class="chips">${e.l.map((_, i) => `<button data-a="lv" data-v="${id}-${i + 1}" aria-pressed="${i + 1 === n}">Niveau ${i + 1}</button>`).join("")}</div>` : ""}
-    <section class="aim"><h2>Le but</h2><p>${l.g}</p></section><ol class="steps">${l.s.map(s => `<li>${s}</li>`).join("")}</ol>
-    <h2>Il te faut</h2><p>${e.m}.</p><h2>Si ça coince</h2><p>${e.c}</p>
+    return `${top_(e.n)}<main><p class="lead">${e.w}</p><section><h2>Pourquoi on le fait</h2>${e.p.map(x => `<p>${x}</p>`).join("")}</section><section><h2>Dans la vie de tous les jours</h2><p>${e.v}</p></section><h2>Comment faire</h2>${e.l.length > 1 ? `<div class="chips">${e.l.map((_, i) => `<button data-a="lv" data-v="${id}-${i + 1}" aria-pressed="${i + 1 === n}">Niveau ${i + 1}</button>`).join("")}</div>` : ""}
+    <section class="aim"><h2>Le but</h2><p>${l.g}</p><p><b>Combien :</b> ${l.r}</p><p><b>Il te faut :</b> ${e.m}</p></section><ol class="steps">${l.s.map(stepLi).join("")}</ol>
+    <section><h2>À éviter</h2>${errs(e)}</section><section><h2>Si ça coince</h2><p>${e.c}</p></section>
     ${d ? `<button class="cta" data-a="solo" data-v="${V.k}">S'entraîner avec ${esc(d.n)}</button>` : ""}</main>`;
   },
 
-  sos: () => `${top_("Il déborde")}<main><p class="lead">Dans cet état, il ne peut rien apprendre. On l'aide juste à redescendre.</p><ol class="steps big">${SOS.map(s => `<li><b>${s[0]}</b>${s[1]}</li>`).join("")}</ol>${BITE_SHORT}</main>`,
+  guide: () => `${top_("Les bases à connaître")}<main><p class="lead">Cinq minutes de lecture, et tout le reste devient plus simple. À lire à deux si vous partagez l'entraînement.</p>${GUIDE.map(g => `<section><h2>${g[0]}</h2><p>${g[1]}</p></section>`).join("")}${dogs().length ? `<button class="alt" data-a="ex" data-v="marqueur-1">Voir le premier exercice</button>` : ""}</main>`,
+
+  depart: () => `${top_("Le premier jour")}<main><p class="lead">On commence quand ? Ce choix vaut pour tous les chiens qui n'ont pas encore débuté.</p><div class="days">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const k = ymd(addDays(new Date(), i)); return `<button class="alt" data-a="depart" data-v="${k}">${i ? cap(dayTxt(k)) : "Aujourd'hui"}</button>`; }).join("")}</div></main>`,
+
+  sos: () => `${top_("Il déborde")}<main><p class="lead">Dans cet état, il ne peut rien apprendre. On l'aide juste à redescendre.</p><ol class="steps big">${SOS.map(s => stepLi(s)).join("")}</ol>${BITE_SHORT}</main>`,
 
   check() {
     const d = dog(), last = d.stage + 1 >= d.plan.length;
@@ -157,16 +169,18 @@ const PAGES = {
   run() {
     const r = run, d = S.rec.dogs[r.dog], k = r.items[r.i];
     if (r.i >= r.items.length) return `<main class="run end">${dogSVG({ ...look(d), sleep: true })}<h1>C'est fini, repos !</h1><p>Laisse ${esc(d.n)} tranquille un moment : c'est en se reposant qu'il retient.</p><ul class="got">${r.res.map(x => `<li><b>${title(x.k)}</b>${RATE[x.r]}</li>`).join("")}</ul><button class="cta" data-a="back">Terminer</button></main>`;
-    const e = EX[exOf(k)], l = level(k);
+    const e = EX[exOf(k)], l = level(k), seen = r.seen[exOf(k)] || logs(r.dog).some(x => exOf(x.k) === exOf(k));
+    if (!seen) return `<main class="run intro"><div class="row"><button class="link" data-a="back">Arrêter</button><span>Nouvel exercice</span>${r.i ? `<button class="link" data-a="undo">Précédent</button>` : ""}</div><h1>${e.n}</h1><p class="goal">${e.w}</p><h2>Pourquoi on le fait</h2>${e.p.map(x => `<p>${x}</p>`).join("")}<h2>Prépare</h2><p>${e.m}.</p><h2>À éviter</h2>${errs(e)}<button class="cta" data-a="seen">J'ai compris, on y va</button></main>`;
     return `<main class="run"><div class="row"><button class="link" data-a="back">Arrêter</button><div class="track" aria-hidden="true">${r.items.map((_, i) => `<i class="${i < r.i ? "ok" : i === r.i ? "on" : ""}"></i>`).join("")}</div>${r.i ? `<button class="link" data-a="undo">Précédent</button>` : "<span></span>"}</div>
-    <h1>${e.n}</h1><p class="goal">${l.g}</p><ol class="steps">${l.s.map(s => `<li>${s}</li>`).join("")}</ol><details><summary>Si ça coince</summary><p>${e.c}</p></details>
+    <h1>${e.n}</h1><p class="goal">But : ${l.g[0].toLowerCase() + l.g.slice(1)}. ${l.r}.</p><ol class="steps">${l.s.map(stepLi).join("")}</ol><details><summary>Si ça coince</summary><p>${e.c}</p></details><details><summary>Pourquoi on le fait, et ce qu'il faut éviter</summary>${e.p.map(x => `<p>${x}</p>`).join("")}${errs(e)}</details>
     <div class="dock"><div class="tm"><button data-a="timer" id="tb">${r.end ? "Pause" : "Lancer"}</button><b id="tl" role="timer">${clock()}</b><button data-a="click">Clic</button></div>
     <p>Alors, ces dernières minutes ?</p><div class="rate">${RATE.map((t, i) => `<button data-a="rate" data-v="${i}">${t}</button>`).join("")}</div></div></main>`;
   },
 };
+const prep = d => `<section class="todo"><h2>À préparer d'ici là</h2><ul class="got">${PREP.map(x => `<li>${I(ICO.ok)}<span>${x}</span></li>`).join("")}</ul></section><button class="cta" data-a="open" data-v="guide">Lire les bases</button><section><h2>Le premier jour</h2><ul class="lib">${daily(d, new Date(d.start + "T12:00"), [])[0].items.map(k => `<li><button data-a="ex" data-v="${k}"><b>${title(k)}</b><small>${EX[exOf(k)].w}</small></button></li>`).join("")}</ul></section><button class="link" data-a="open" data-v="depart">Changer de jour</button>`;
 const BITE_SHORT = `<p class="warn">S'il mord ou menace, ne force aucun contact et demande l'aide d'un vétérinaire comportementaliste.</p>`;
 const BITE = `<div class="warn"><h2>Fais-toi accompagner</h2><p>Quand il y a eu morsure ou menace, commence par ton vétérinaire : la douleur est une cause fréquente. Il t'orientera vers un vétérinaire comportementaliste ou un éducateur en méthodes positives. En France, une morsure sur une personne doit être déclarée en mairie. Ce plan vient en complément, à distance de ce qui le fait réagir.</p></div>`;
-const hitsHTML = h => h.map(b => `<button data-a="breed" data-v="${esc(b.n)}">${esc(b.n)}</button>`).join("");
+const hitsHTML = (h, k) => h.map(b => `<button data-a="breed" data-k="${k}" data-v="${esc(b.n)}">${esc(b.n)}</button>`).join("");
 const stageReady = (d, lg) => d.stage < d.plan.length && d.plan[d.stage].items.every(k => wins(lg, k) >= NEED);
 function dayLog(d, key) {
   const l = logs(d.id).filter(x => x.d === key), s = sess(d.id, key);
@@ -197,7 +211,7 @@ const secLeft = () => run.end ? Math.max(0, Math.ceil((run.end - Date.now()) / 1
 const clock = () => { const s = secLeft(); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 function startRun(items, slot) {
   const d = dog();
-  run = { dog: d.id, items, slot, i: 0, left: BAND[band(d)].sec, end: 0, res: [] };
+  run = { dog: d.id, items, slot, i: 0, left: BAND[band(d)].sec, end: 0, res: [], seen: {} };
   clearInterval(tick); tick = setInterval(() => {
     if (!run || !run.end) return;
     const el = $("#tl"); if (el) el.textContent = clock();
@@ -210,18 +224,18 @@ function endRun() { run = null; clearInterval(tick); if (lock) lock.release().ca
 
 /* ---------- Actions ---------- */
 function newDraft(d) {
-  if (!d) return { step: 0, n: "", breed: "", type: "", size: "", short: false, age: "", unit: "y", coat: "sable", ears: "", goals: {}, time: "1", bite: "0" };
+  if (!d) return { step: 0, n: "", breed: "", breed2: "", type2: "", mix: false, start: "", type: "", size: "", short: false, age: "", unit: "y", coat: "sable", ears: "", goals: {}, time: "1", bite: "0" };
   const m = months(d), y = m >= 24;
-  return { step: 0, id: d.id, was: d.n, n: d.n, breed: d.breed, type: d.type, size: d.size, short: !!d.short, age: String(y ? Math.floor(m / 12) : m), unit: y ? "y" : "m", age0: String(y ? Math.floor(m / 12) : m) + (y ? "y" : "m"), coat: d.coat, ears: d.ears || "", goals: Object.fromEntries(Object.entries(d.goals)), time: String(d.time), bite: d.bite ? "1" : "0" };
+  return { step: 0, id: d.id, was: d.n, n: d.n, breed: d.breed, breed2: d.breed2 || "", type2: d.type2 || "", mix: !!d.breed2, start: d.start || "", type: d.type, size: d.size, short: !!d.short, age: String(y ? Math.floor(m / 12) : m), unit: y ? "y" : "m", age0: String(y ? Math.floor(m / 12) : m) + (y ? "y" : "m"), coat: d.coat, ears: d.ears || "", goals: Object.fromEntries(Object.entries(d.goals)), time: String(d.time), bite: d.bite ? "1" : "0" };
 }
 function saveDog() {
   const f = S.draft, old = f.id && S.rec.dogs[f.id], id = f.id || rid(), now = new Date();
   let birth = old && f.age0 === f.age + f.unit ? old.birth : ymd(new Date(now.getFullYear(), now.getMonth() - (f.unit === "y" ? +f.age * 12 : +f.age), 1));
-  const o = { ...(old || { at: Date.now(), stage: 0 }), n: f.n.trim(), breed: f.breed.trim(), type: f.type, size: f.size, short: f.short, birth, coat: f.coat, ears: f.ears || TYPES[f.type].ears, goals: f.goals, time: +f.time, bite: +f.bite };
-  const same = old && old.type === o.type && Object.keys(old.goals).sort().join() === Object.keys(o.goals).sort().join();
+  const o = { ...(old || { at: Date.now(), stage: 0 }), n: f.n.trim(), breed: f.breed.trim(), breed2: f.mix ? (f.breed2 || "").trim() : "", type2: f.mix ? f.type2 || "" : "", start: f.start || ymd(now), type: f.type, size: f.size, short: f.short, birth, coat: f.coat, ears: f.ears || TYPES[f.type].ears, goals: f.goals, time: +f.time, bite: +f.bite };
+  const same = old && old.type === o.type && (old.type2 || "") === o.type2 && Object.keys(old.goals).sort().join() === Object.keys(o.goals).sort().join();
   if (!same) { // nouveaux objectifs : on garde les étapes faites et on recalcule la suite
     const kept = old ? old.plan.slice(0, old.stage) : [];
-    o.plan = [...kept, ...makePlan(Object.keys(o.goals), o.type, kept.flatMap(s => s.items))]; o.stage = kept.length;
+    o.plan = [...kept, ...makePlan(Object.keys(o.goals), o.type, kept.flatMap(s => s.items), o.type2)]; o.stage = kept.length;
   }
   if (o.now) o.now = Object.fromEntries(Object.entries(o.now).filter(([g]) => o.goals[g]));
   put("dogs", id, o); S.cur = id; S.draft = null; save(); day = null; swap({ v: old ? "plan" : "jour" });
@@ -245,7 +259,9 @@ const ACT = {
   start: v => startRun(daily(dog(), new Date(), logs(dog().id)).find(p => p.slot === +v).items, +v), solo: v => startRun([v], -1),
   unsess: v => confirmBox("Marquer cette séance comme non faite ?", "Oui, à refaire", () => { drop("sess", v); render(); }),
   timer: () => { if (run.end) { run.left = secLeft(); run.end = 0; } else { if (!run.left) run.left = 60; run.end = Date.now() + run.left * 1000; sound("clic"); } $("#tb").textContent = run.end ? "Pause" : "Lancer"; $("#tl").textContent = clock(); },
-  click: () => sound("clic"),
+  click: () => sound("clic"), seen: () => { run.seen[exOf(run.items[run.i])] = 1; render(true); },
+  depart: v => { dogs().filter(d => !logs(d.id).length).forEach(d => put("dogs", d.id, { ...d, start: v })); day = null; swap({ v: "jour" }); toast(v > ymd(new Date()) ? "C'est noté : on commence " + dayTxt(v) : "C'est parti !"); },
+  mix: () => { const f = S.draft; f.mix = !f.mix; if (!f.mix) { f.breed2 = ""; f.type2 = ""; } save(); render(); if (f.mix) $("#fb2").focus(); },
   rate: v => {
     const id = rid(), k = run.items[run.i], d = S.rec.dogs[run.dog], at = Date.now(), dt = ymd(new Date());
     put("log", id, { dog: run.dog, k, r: +v, d: dt, t: at, by: S.me }); run.res.push({ k, r: +v, id });
@@ -260,12 +276,12 @@ const ACT = {
   new: () => { S.draft = S.draft && !S.draft.id ? S.draft : newDraft(); msg = ""; sel = {}; open({ v: "form" }); },
   edit: v => { S.draft = newDraft(dogs().find(d => d.id === v)); msg = ""; sel = {}; open({ v: "form" }); },
   set: (v, k) => { S.draft[k] = v; save(); render(); },
-  breed: v => { const b = BREEDS.find(x => x.n === v); Object.assign(S.draft, { breed: v, type: b.t, size: b.s, short: b.b, ears: "" }); sel.breed = false; save(); render(); },
+  breed: (v, k) => { const b = BREEDS.find(x => x.n === v); Object.assign(S.draft, k === "breed2" ? { breed2: v, type2: b.t } : { breed: v, type: b.t, size: b.s, ears: "" }); S.draft.short = [S.draft.breed, S.draft.breed2].some(n => (BREEDS.find(x => x.n === n) || {}).b); save(); render(); },
   goal: v => { const g = S.draft.goals; if (g[v]) delete g[v]; else if (Object.keys(g).length >= 3) return toast("Trois objectifs au maximum : retires-en un d'abord"); else g[v] = 2; save(); render(); },
   freq: (v, k) => { S.draft.goals[k] = +v; save(); render(); },
   nextstep: () => {
     const f = S.draft, a = +f.age, mo = f.unit === "y" ? a * 12 : a;
-    msg = f.step === 0 ? (!f.n.trim() ? "Il manque son nom." : !f.type || !f.size ? "Choisis sa race, ou son type et son gabarit." : !Number.isInteger(a) || a < 1 || mo > 300 ? "Indique son âge, en mois ou en années." : "") : f.step === 1 && !Object.keys(f.goals).length ? "Choisis au moins un objectif." : "";
+    msg = f.step === 0 ? (!f.n.trim() ? "Il manque son nom." : !f.type || !f.size ? "Choisis sa race, ou son type et son gabarit." : f.mix && !f.type2 ? "Choisis sa deuxième race dans la liste, ou garde une seule race." : !Number.isInteger(a) || a < 1 || mo > 300 ? "Indique son âge, en mois ou en années." : "") : f.step === 1 && !Object.keys(f.goals).length ? "Choisis au moins un objectif." : "";
     if (msg) return render();
     if (f.step < 2) { f.step++; save(); hist("pushState", { v: "form", step: f.step }); return render(true); }
     saveDog();
@@ -293,7 +309,8 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-a]")
 document.addEventListener("input", e => {
   const f = e.target.dataset.f; if (!f || !S.draft) return;
   S.draft[f] = e.target.value; save();
-  if (f === "breed") { sel.breed = e.target.value.length > 1; $("#hits").innerHTML = hitsHTML(sel.breed ? BREEDS.filter(b => plain(b.n).includes(plain(e.target.value))).slice(0, 6) : []); }
+  if (f === "breed2") S.draft.type2 = (BREEDS.find(b => b.n === e.target.value) || {}).t || "";
+  if (f === "breed" || f === "breed2") $("#hits-" + f).innerHTML = hitsHTML(e.target.value.length > 1 ? BREEDS.filter(b => plain(b.n).includes(plain(e.target.value))).slice(0, 6) : [], f);
 });
 document.addEventListener("change", e => { if (e.target.id === "me") { const n = e.target.value.trim(); if (n && S.code) { setMe(n); toast("C'est noté"); } } });
 // Le formulaire a trois pages : le bouton retour revient à la page d'avant.
@@ -311,3 +328,7 @@ if (!fromHash()) render();
 Sync.start();
 try { if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) {}
 try { navigator.storage.persist().catch(() => {}); } catch (e) {}
+// Une nouvelle version vient d'être installée : recharger dès que rien n'est en cours.
+try {
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!run && !S.draft) location.reload(); });
+} catch (e) {}
