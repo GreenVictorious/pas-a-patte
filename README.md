@@ -6,7 +6,7 @@ PWA de dressage canin en français : on décrit ses chiens (race, âge, objectif
 - `plan.js` : création du plan et programme du jour
 - `store.js` : données locales et partage du foyer
 - `app.js`, `style.css` : l'interface
-- `dog.js` : dessin des chiens selon la race ; `scenes.js` : une scène par exercice
+- `dogs/`, `pics.js`, `dog.js` : photos détourées des chiens par race, avec auteurs (collection Open Images, licence CC BY 2.0) ; `scenes.js` : une scène par exercice
 
 Dans `data.js`, « il » désigne le chien et devient « elle » pour une femelle ; écrire `~il` pour tout autre « il », et `{petit/petite}` pour les accords.
 

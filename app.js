@@ -50,7 +50,7 @@ const dots = n => `<span class="dots" role="img" aria-label="${n} réussites sur
 const stepLi = s => `<li><b>${s[0]}</b><span>${s[1]}</span></li>`;
 const errs = e => `<ul class="no">${e.e.map(x => `<li>${x}</li>`).join("")}</ul>`;
 const photo = (d, cls = "") => d.photo ? `<img class="ph ${cls}" src="${d.photo}" alt="Photo ${esc(de(d.n))}">` : "";
-const face = d => photo(d) || faceSVG(dogLook(d));
+const face = d => photo(d) || headImg(d);
 const mins = (d, its) => Math.max(3, Math.round(its.length * BAND[band(d)].sec / 60));
 
 /* Navigation : chaque écran ouvert est une page de l'historique, pour que le bouton retour d'Android fonctionne. */
@@ -101,23 +101,23 @@ function needPoint(d) { // le point de la semaine
 /* ---------- Écrans ---------- */
 const top_ = (t, sub = "") => `<header class="bar"><button class="ico" data-a="back" aria-label="Retour">${I(ICO.back)}</button><div><h1>${t}</h1>${sub && `<p>${sub}</p>`}</div></header>`;
 const pills = d => dogs().length > 1 ? `<div class="pills scroll">${dogs().map(x => `<button data-a="cur" data-v="${x.id}" aria-pressed="${x.id === d.id}">${face(x)}${esc(x.n)}${dayDone(x) ? I(ICO.ok) : ""}</button>`).join("")}</div>` : "";
-const exRow = (k, d, right = "") => `<li><button data-a="ex" data-v="${k}"><i class="th">${sceneSVG(exOf(k), dogLook(d))}</i><span><b>${title(k)}</b><small>${E(k, d).w}</small></span>${right || I(ICO.next)}</button></li>`;
+const exRow = (k, d, right = "") => `<li><button data-a="ex" data-v="${k}"><i class="th">${sceneSVG(exOf(k), d)}</i><span><b>${title(k)}</b><small>${E(k, d).w}</small></span>${right || I(ICO.next)}</button></li>`;
 const chips = (a, o, cur, k = "") => `<div class="chips">${o.map(([v, t]) => `<button data-a="${a}" ${k && `data-k="${k}"`} data-v="${v}" aria-pressed="${Array.isArray(cur) ? cur.map(String).includes(String(v)) : String(cur) === String(v)}">${t}</button>`).join("")}</div>`;
 
 const PAGES = {
-  bienvenue: () => `<main class="hello"><div class="sky trio">${["Border Collie", "Welsh Corgi", "Golden Retriever"].map(b => dogSVG(dogLook({ breed: b }))).join("")}</div><section>
+  bienvenue: () => `<main class="hello"><div class="sky trio">${["Border Collie", "Welsh Corgi", "Golden Retriever"].map(b => dogImg({ breed: b })).join("")}</div><section>
     <h1>Un chien plus posé, quelques minutes par jour</h1>
     <ol class="steps"><li><b>Présente ton chien</b><span>Sa race, son âge et ce qui coince.</span></li><li><b>Suis la séance du jour</b><span>Chaque exercice est expliqué : quoi faire, et pourquoi.</span></li><li><b>Regarde les progrès</b><span>Le parcours s'adapte à vos réussites.</span></li></ol>
     <button class="cta" data-a="new">Commencer</button>${DB_URL ? `<button class="alt" data-a="open" data-v="join">Rejoindre un foyer</button>` : ""}</section></main>`,
 
   jour() {
     const d = dog(), t = today(), key = day || t, date = at(key), now = key === t, past = key < t, lg = logs(d.id);
-    const pr = plan_(d, key), done = sess(d.id, key), left = pr.filter(p => !done.some(s => s.s === p.slot)), wait = d.start && key < d.start, o = !wait && off(d, key), asleep = now && !wait && (!!o || !left.length);
+    const pr = plan_(d, key), done = sess(d.id, key), left = pr.filter(p => !done.some(s => s.s === p.slot)), wait = d.start && key < d.start, o = !wait && off(d, key), asleep = now && !wait && !left.length;
     const mon = addDays(date, -((date.getDay() + 6) % 7)), tip = gx(TIPS[dayNum(date) % TIPS.length], d);
     const head = wait ? now ? "On commence " + relDay(d.start) : "Pas encore commencé" : o ? "Jour sans entraînement" : past ? done.length ? "Ce jour-là" : "Pas de séance ce jour-là" : !now ? "Au programme" : asleep ? "Journée réussie" : left.length < pr.length ? "Encore " + left.length + " séance" + (left.length > 1 ? "s" : "") : "La séance du jour";
     const card = p => { const s = done.find(x => x.s === p.slot); return s ? `<section class="done">${I(ICO.ok)}<div><h2>${p.n}</h2><p>${esc(byTxt(s))}</p></div><button class="link" data-a="unsess" data-v="${s.id}">Annuler</button></section>`
       : `<section class="todo"><div class="row"><h2>${p.n}</h2><span>${mins(d, p.items)} min</span></div><ul>${p.items.map(k => exRow(k, d)).join("")}</ul>${now ? `<button class="${p === left[0] ? "cta" : "alt"}" data-a="start" data-v="${p.slot}">Commencer la séance</button>` : ""}</section>`; };
-    return `<div class="sky hero">${pills(d)}${d.photo ? `<div class="frame">${photo(d)}</div>` : dogSVG({ ...dogLook(d), sleep: asleep })}${now ? `<p class="bubble">${esc(coach(d))}</p>` : ""}</div><main>
+    return `<div class="sky hero">${pills(d)}${d.photo ? `<div class="frame">${photo(d)}</div>` : dogImg(d)}${now ? `<p class="bubble">${esc(coach(d))}</p>` : ""}</div><main>
     <div class="week">${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(mon, i), k = ymd(x), n = sess(d.id, k).length, r = !n && off(d, k); return `<button data-a="day" data-v="${k}" aria-pressed="${k === key}" aria-label="${dayTxt(k)}, ${n ? "séance faite" : r ? "sans entraînement" : "rien de fait"}"><small>${DAYS[x.getDay()].slice(0, 3)}</small><b>${x.getDate()}</b>${n ? `<i class="on"></i>` : r ? `<i class="off"></i>` : "<i></i>"}</button>`; }).join("")}</div>
     <div class="head"><h1>${head}</h1><p class="sub">${cap(dayTxt(key))}${now ? "" : ` · <button class="link" data-a="day" data-v="">Revenir à aujourd'hui</button>`}</p></div>
     ${now && !d.sex ? `<section class="next"><h2>${esc(d.n)}, mâle ou femelle ?</h2><p>Pour bien accorder toutes les explications.</p><div class="two"><button class="alt" data-a="sex" data-v="m">Mâle</button><button class="alt" data-a="sex" data-v="f">Femelle</button></div></section>` : ""}
@@ -175,28 +175,29 @@ const PAGES = {
       : `<p>Vous suivrez les mêmes chiens. Quand l'un fait la séance, l'autre le voit sur son téléphone. Les prénoms, les chiens, leurs photos, les séances et les notes seront alors enregistrés en ligne.</p><button class="cta" data-a="create">Créer notre foyer</button><button class="alt" data-a="open" data-v="join">J'ai reçu un code</button>`}`}</section>
     ${installEvt ? `<section><h2>Installer l'app</h2><p>Elle s'ouvre depuis ton écran d'accueil et marche sans réseau.</p><button class="cta" data-a="install">Installer</button></section>` : ""}
     <section><h2>Sauvegarde</h2><p>${storageOK ? "Copie tes données pour les garder ailleurs ou changer de téléphone." : "Ce navigateur refuse d'enregistrer. Copie tes données avant de fermer."}</p><button class="alt" data-a="copy">Copier mes données</button><details><summary>Restaurer une sauvegarde</summary><label for="imp">Colle ici le texte copié</label><textarea id="imp" rows="3"></textarea><button class="alt" data-a="import">Restaurer</button></details></section>
-    <p class="sub">Ces conseils ne remplacent ni un vétérinaire ni un éducateur. Un changement soudain de comportement peut venir d'une douleur : consulte.</p></main>`;
+    <p class="sub">Ces conseils ne remplacent ni un vétérinaire ni un éducateur. Un changement soudain de comportement peut venir d'une douleur : consulte.</p><button class="link" data-a="open" data-v="credits">Crédits photos</button></main>`;
   },
+
+  credits: () => `${top_("Crédits photos")}<main><p>Merci aux photographes ! Leurs photos viennent de Flickr par la collection Open Images, sous licence <a href="https://creativecommons.org/licenses/by/2.0/deed.fr" rel="noopener" target="_blank">Creative Commons Attribution 2.0</a>. Elles ont été détourées et réduites.</p>${Object.entries(PICS).map(([k, l]) => `<section><h2>${BREEDS.find(b => slug(b.n) === k)?.n || "Croisé spitz et chihuahua"}</h2><p>${l.map(p => `<a href="${esc(p.u)}" rel="noopener" target="_blank">${esc(p.a)}</a>`).join(", ")}</p></section>`).join("")}</main>`,
 
   join: () => `${top_("Rejoindre un foyer")}<main><label for="jn">Ton prénom</label><input id="jn" maxlength="20" value="${esc((S.rec.mem[S.me] || {}).n || "")}" autocomplete="given-name">
     <label for="jc">Code ou lien reçu</label><input id="jc" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(V.code || "")}" placeholder="24 lettres et chiffres">
     ${dogs().length ? `<p class="sub">Les chiens déjà sur ce téléphone seront ajoutés au foyer.</p>` : ""}<p class="err" role="alert">${msg}</p><button class="cta" data-a="join">Rejoindre</button></main>`,
 
   form() {
-    const f = S.draft, st = f.step, lk = f.type ? dogLook(f) : dogLook({ breed: "Labrador", coat: f.coat }), known = BREEDS.some(b => b.n === f.breed), nm = f.n.trim() ? esc(f.n.trim()) : "ton chien";
-    const radio = (n, o) => chips("set", o, f[n], n), adj = (n, o) => chips("lk", Object.entries(o), lk[n], n);
+    const f = S.draft, st = f.step, known = BREEDS.some(b => b.n === f.breed), nm = f.n.trim() ? esc(f.n.trim()) : "ton chien";
+    const radio = (n, o) => chips("set", o, f[n], n);
     return `${top_(f.id ? "Modifier " + esc(f.was) : ["Ton chien", "Son portrait", "Vos objectifs", "Votre rythme"][st], `${st + 1} sur 4`)}<main class="form"><div class="track" aria-hidden="true">${[0, 1, 2, 3].map(i => `<i class="${i < st ? "ok" : i === st ? "on" : ""}"></i>`).join("")}</div>
-    ${[`<div class="pre">${f.photo ? `<div class="frame">${photo({ n: f.n || "du chien", photo: f.photo })}</div>` : dogSVG(lk)}</div>
+    ${[`<div class="pre">${f.photo ? `<div class="frame">${photo({ n: f.n || "du chien", photo: f.photo })}</div>` : dogImg(f)}</div>
       <label for="fn">Son nom</label><input id="fn" data-f="n" maxlength="24" value="${esc(f.n)}" autocomplete="off">
       <p class="q">Mâle ou femelle ?</p>${radio("sex", [["m", "Mâle"], ["f", "Femelle"]])}
       <label for="fa">Son âge</label><div class="age"><input id="fa" data-f="age" type="number" inputmode="numeric" min="1" max="240" value="${esc(f.age)}">${radio("unit", [["m", "mois"], ["y", "ans"]])}</div>
       <p class="q">Sa photo, si tu veux</p><div class="two"><label class="alt file" for="fp">${I(ICO.cam)}${f.photo ? "Changer" : "Choisir une photo"}</label>${f.photo ? `<button class="alt" data-a="nophoto">Retirer</button>` : ""}</div><input id="fp" type="file" accept="image/*" hidden>`,
-      `<div class="pre">${dogSVG(lk)}</div>
+      `<div class="pre">${dogImg(f)}</div>
       <label for="fb">Sa race</label><input id="fb" data-f="breed" value="${esc(f.breed)}" autocomplete="off" placeholder="Golden, malinois, corgi…"><div class="hits" id="hits-breed"></div>
       ${f.mix ? `<label for="fb2">Croisement avec</label><input id="fb2" data-f="breed2" value="${esc(f.breed2)}" autocomplete="off" placeholder="Sa deuxième race"><div class="hits" id="hits-breed2"></div>` : ""}<button class="link start" data-a="mix">${f.mix ? "Finalement, une seule race" : "C'est un croisement de deux races"}</button>
       ${known ? "" : `<p class="q">Race inconnue ou absente de la liste : à quoi ressemble ${nm} ?</p>${radio("type", Object.entries(TYPES).map(([k, t]) => [k, t.n]))}<p class="q">Son gabarit adulte</p>${radio("size", [["p", "Petit, moins de 10 kg"], ["m", "Moyen"], ["g", "Grand, plus de 25 kg"]])}`}
-      <p class="q">Sa robe</p><div class="chips coats">${Object.entries(COATS).map(([k, c]) => `<button data-a="set" data-k="coat" data-v="${k}" aria-pressed="${lk.coat === k}"><i style="background:${c.a}"></i>${c.n}</button>`).join("")}</div>
-      <details ${sel.adj ? "open" : ""} data-d="adj"><summary>Ajuster pour que ce soit plus ressemblant</summary><p class="q">Oreilles</p>${adj("ears", EARS)}<p class="q">Poil</p>${adj("fur", FURS)}<p class="q">Marques</p>${adj("mark", MARKS)}</details>`,
+      ${f.type ? `<p class="q">Quelle photo ressemble le plus à ${nm} ?</p><div class="pics">${picChoices(f).map(id => `<button data-a="set" data-k="pic" data-v="${id}" aria-pressed="${picId(f) === id}" aria-label="Photo ${+id.split("-").pop() + 1}">${`<img src="${picSrc(id)}" alt="" loading="lazy">`}</button>`).join("")}</div><p class="sub">Le mieux reste sa vraie photo : tu peux la mettre à l'écran précédent.</p>` : ""}`,
       `<h2>Qu'est-ce qui coince avec ${nm} ?</h2><p class="sub">Choisis jusqu'à trois objectifs. L'autocontrôle est toujours dans le parcours.</p><ul class="goals">${Object.entries(GOALS).map(([k, g]) => { const on = f.goals[k]; return `<li class="${on ? "on" : ""}"><button data-a="goal" data-v="${k}" aria-pressed="${!!on}"><b>${g.n}</b><small>${gx(g.d, f)}</small></button>${on ? chips("freq", [[1, NOW[1]], [2, NOW[2]], [3, NOW[3]]], on, k) : ""}</li>`; }).join("")}</ul>`,
       `<h2>Combien de temps par jour ?</h2>${radio("time", [["1", "Environ 5 min, une séance"], ["2", "Environ 10 min, deux séances"], ["3", "Environ 15 min, trois séances"]])}
       <h2>Des jours sans entraînement ?</h2><p class="sub">Un ou deux jours de repos par semaine ne freinent pas les progrès. Tu pourras aussi en noter au coup par coup.</p><div class="chips wk">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button data-a="restday" data-v="${i}" aria-pressed="${f.rest.includes(i)}" aria-label="${DAYS[i]}">${cap(DAYS[i].slice(0, 3))}</button>`).join("")}</div>${f.rest.includes(0) ? "" : `<p class="sub">Le dimanche reste un jour léger : calme et recherche.</p>`}
@@ -208,7 +209,7 @@ const PAGES = {
 
   ex() {
     const id = exOf(V.k), n = lvOf(V.k), d = dog(), e = E(V.k, d), l = e.l[n - 1], tr = d ? logs(d.id).filter(x => x.k === V.k && x.n).slice(-6) : [];
-    return `${top_(e.n)}<div class="sky sc">${sceneSVG(id, d ? dogLook(d) : dogLook({ breed: "Welsh Corgi" }))}</div><main><p class="lead">${e.w}</p>
+    return `${top_(e.n)}<div class="sky sc">${sceneSVG(id, d || { breed: "Welsh Corgi" })}</div><main><p class="lead">${e.w}</p>
     <section><h2>Pourquoi on le fait</h2>${e.p.map(x => `<p>${x}</p>`).join("")}</section><section><h2>Dans la vie de tous les jours</h2><p>${e.v}</p></section>
     <h2>Comment faire</h2>${e.l.length > 1 ? chips("lv", e.l.map((_, i) => [id + "-" + (i + 1), "Niveau " + (i + 1)]), V.k) : ""}
     <section class="aim"><h2>Le but</h2><p>${l.g}</p><p><b>Combien :</b> ${l.r}</p><p><b>Il te faut :</b> ${e.m}</p></section><ol class="steps">${l.s.map(stepLi).join("")}</ol>
@@ -217,7 +218,7 @@ const PAGES = {
     ${d && !waiting(d) ? `<button class="cta" data-a="solo" data-v="${V.k}">S'entraîner avec ${esc(d.n)}</button>` : ""}</main>`;
   },
 
-  guide: () => `${top_("Les bases")}<div class="sky sc">${sceneSVG("marqueur", dogLook(dog() || { breed: "Golden Retriever" }))}</div><main><p class="lead">Cinq minutes de lecture, et tout le reste devient plus simple. À lire à deux si vous partagez l'entraînement.</p>${GUIDE.map(g => `<section><h2>${g[0]}</h2><p>${g[1]}</p></section>`).join("")}<button class="alt" data-a="ex" data-v="marqueur-1">Voir le premier exercice</button></main>`,
+  guide: () => `${top_("Les bases")}<div class="sky sc">${sceneSVG("marqueur", dog() || { breed: "Golden Retriever" })}</div><main><p class="lead">Cinq minutes de lecture, et tout le reste devient plus simple. À lire à deux si vous partagez l'entraînement.</p>${GUIDE.map(g => `<section><h2>${g[0]}</h2><p>${g[1]}</p></section>`).join("")}<button class="alt" data-a="ex" data-v="marqueur-1">Voir le premier exercice</button></main>`,
 
   depart: () => `${top_("Le premier jour")}<main><p class="lead">On commence quand ? Ce choix vaut pour tous les chiens qui n'ont pas encore débuté.</p><div class="days">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const k = ymd(addDays(new Date(), i)); return `<button class="alt" data-a="depart" data-v="${k}">${i ? cap(dayTxt(k)) : "Aujourd'hui"}</button>`; }).join("")}</div></main>`,
 
@@ -248,14 +249,14 @@ const PAGES = {
   },
 
   run() {
-    const r = run, d = { ...S.rec.dogs[r.dog], id: r.dog }, k = r.items[r.i], lk = dogLook(d);
-    if (r.i >= r.items.length) return `<main class="run end">${dogSVG({ ...lk, sleep: true })}<h1>C'est fini, repos !</h1><p>${G(d, "Laisse-{le/la} tranquille un moment : c'est en se reposant qu'il retient.")}</p><ul class="got">${r.res.map(x => `<li><b>${title(x.k)}</b>${x.n ? x.ok + "/" + x.n + " · " : ""}${RATE[x.r]}</li>`).join("")}</ul>
+    const r = run, d = { ...S.rec.dogs[r.dog], id: r.dog }, k = r.items[r.i];
+    if (r.i >= r.items.length) return `<main class="run end">${face(d)}<h1>C'est fini, repos !</h1><p>${G(d, "Laisse-{le/la} tranquille un moment : c'est en se reposant qu'il retient.")}</p><ul class="got">${r.res.map(x => `<li><b>${title(x.k)}</b>${x.n ? x.ok + "/" + x.n + " · " : ""}${RATE[x.r]}</li>`).join("")}</ul>
       <label for="rn">Un mot pour le journal ?</label><textarea id="rn" rows="2" maxlength="600" placeholder="Ce qui a bien marché, ce qui a surpris…"></textarea><button class="cta" data-a="endrun">Terminer</button></main>`;
     const e = E(k, d), l = e.l[lvOf(k) - 1], N = triesOf(k), ok = r.tries.filter(Boolean).length, tt = r.tries.length, bad = tt > 1 && !r.tries[tt - 1] && !r.tries[tt - 2], good = tt > 2 && r.tries.slice(-3).every(Boolean);
     const bar = `<div class="row rb"><button class="link" data-a="back">Arrêter</button><div class="track" aria-hidden="true">${r.items.map((_, i) => `<i class="${i < r.i ? "ok" : i === r.i ? "on" : ""}"></i>`).join("")}</div>${r.i || r.ph !== r.ph0 ? `<button class="link" data-a="undo">Précédent</button>` : "<span></span>"}</div>`;
     const why = `<details><summary>Pourquoi on le fait, et ce qu'il faut éviter</summary>${e.p.map(x => `<p>${x}</p>`).join("")}${errs(e)}</details>`;
-    if (r.ph === "intro") return `<main class="run">${bar}${sceneSVG(exOf(k), lk)}<p class="tag">Nouvel exercice</p><h1>${e.n}</h1><p class="goal">${e.w}</p><h2>Pourquoi on le fait</h2>${e.p.map(x => `<p>${x}</p>`).join("")}<h2>À éviter</h2>${errs(e)}<button class="cta" data-a="ph" data-v="steps">Voir comment faire</button></main>`;
-    if (r.ph === "steps") return `<main class="run">${bar}${sceneSVG(exOf(k), lk)}<h1>${e.n}</h1><p class="goal">But : ${l.g[0].toLowerCase() + l.g.slice(1)}. ${l.r}.</p><p><b>Prépare :</b> ${e.m[0].toLowerCase() + e.m.slice(1)}.</p><ol class="steps">${l.s.map(stepLi).join("")}</ol>${r.ph0 === "intro" ? "" : why}<button class="cta" data-a="ph" data-v="go">C'est à vous</button></main>`;
+    if (r.ph === "intro") return `<main class="run">${bar}${sceneSVG(exOf(k), d)}<p class="tag">Nouvel exercice</p><h1>${e.n}</h1><p class="goal">${e.w}</p><h2>Pourquoi on le fait</h2>${e.p.map(x => `<p>${x}</p>`).join("")}<h2>À éviter</h2>${errs(e)}<button class="cta" data-a="ph" data-v="steps">Voir comment faire</button></main>`;
+    if (r.ph === "steps") return `<main class="run">${bar}${sceneSVG(exOf(k), d)}<h1>${e.n}</h1><p class="goal">But : ${l.g[0].toLowerCase() + l.g.slice(1)}. ${l.r}.</p><p><b>Prépare :</b> ${e.m[0].toLowerCase() + e.m.slice(1)}.</p><ol class="steps">${l.s.map(stepLi).join("")}</ol>${r.ph0 === "intro" ? "" : why}<button class="cta" data-a="ph" data-v="go">C'est à vous</button></main>`;
     if (r.ph === "go") return `<main class="run go">${bar}<h1>${e.n}</h1><p class="goal">${l.g}</p>
       ${N ? `<div class="count" aria-live="polite"><b>${ok}</b><span>réussi${ok > 1 ? "s" : ""} sur ${tt} essai${tt > 1 ? "s" : ""}</span></div><div class="tries">${Array.from({ length: Math.max(N, tt) }, (_, i) => `<i class="${i >= tt ? "" : r.tries[i] ? "ok" : "ko"}"></i>`).join("")}</div>
         ${bad ? `<p class="hint"><b>Rends-le plus facile.</b> ${e.c}</p>` : good && tt < N ? `<p class="hint">Trois d'affilée : ajoute une toute petite difficulté, ou continue comme ça.</p>` : ""}
@@ -273,7 +274,7 @@ const restCard = (d, key, o) => `<section class="todo"><h2>${esc(o.why)}</h2><p>
 const sessRes = (d, s, lg) => { const l = lg.filter(x => s.ids ? s.ids.includes(x.id) : false); return l.length ? `<p class="res">${l.map(x => `<span class="r${x.r}">${title(x.k)}${x.n ? " " + x.ok + "/" + x.n : ""}</span>`).join("")}</p>` : ""; };
 const BITE_SHORT = `<p class="warn">S'il mord ou menace, ne force aucun contact et demande l'aide d'un vétérinaire comportementaliste.</p>`;
 const BITE = `<div class="warn"><h2>Fais-toi accompagner</h2><p>Quand il y a eu morsure ou menace, commence par ton vétérinaire : la douleur est une cause fréquente. Il t'orientera vers un vétérinaire comportementaliste ou un éducateur en méthodes positives. En France, une morsure sur une personne doit être déclarée en mairie. Ce parcours vient en complément, à distance de ce qui provoque les réactions.</p></div>`;
-const hitsHTML = (h, k) => h.map(b => `<button data-a="breed" data-k="${k}" data-v="${esc(b.n)}">${faceSVG(dogLook({ breed: b.n }))}${esc(b.n)}</button>`).join("");
+const hitsHTML = (h, k) => h.map(b => `<button data-a="breed" data-k="${k}" data-v="${esc(b.n)}">${headImg({ breed: b.n })}${esc(b.n)}</button>`).join("");
 function dayLog(d, key) {
   const lg = logs(d.id), l = lg.filter(x => x.d === key), s = sess(d.id, key), nt = hist_(d.id).filter(x => x.kind === "note" && x.d === key);
   return s.map(x => `<section class="done">${I(ICO.ok)}<div><h2>${x.s < 0 ? "Exercice libre" : "Séance"}</h2><p>${esc(byTxt(x))}</p></div></section>`).join("") + (l.length ? `<ul class="got">${l.map(x => `<li><b>${title(x.k)}</b>${x.n ? x.ok + "/" + x.n + " · " : ""}${RATE[x.r]}</li>`).join("")}</ul>` : "") + nt.map(x => `<section class="todo"><h2>${MOOD[x.mood]}</h2><p>${esc(x.txt)}</p></section>`).join("");
@@ -319,14 +320,14 @@ function endRun() { run = null; clearInterval(tick); if (lock) lock.release().ca
 
 /* ---------- Actions ---------- */
 function newDraft(d) {
-  if (!d) return { step: 0, n: "", sex: "", photo: "", breed: "", breed2: "", type2: "", mix: false, start: "", rest: [], lk: {}, type: "", size: "", short: false, age: "", unit: "y", coat: "", goals: {}, time: "1", bite: "0" };
+  if (!d) return { step: 0, n: "", sex: "", photo: "", breed: "", breed2: "", type2: "", mix: false, start: "", rest: [], pic: "", type: "", size: "", short: false, age: "", unit: "y", coat: "", goals: {}, time: "1", bite: "0" };
   const m = months(d), y = m >= 24, a = String(y ? Math.floor(m / 12) : m), u = y ? "y" : "m";
-  return { step: 0, id: d.id, was: d.n, n: d.n, sex: d.sex || "", photo: d.photo || "", breed: d.breed, breed2: d.breed2 || "", type2: d.type2 || "", mix: !!d.breed2, start: d.start || "", rest: [...(d.rest || [])], lk: { ...(d.lk || {}) }, type: d.type, size: d.size, short: !!d.short, age: a, unit: u, age0: a + u, coat: d.coat, goals: { ...d.goals }, time: String(d.time), bite: d.bite ? "1" : "0" };
+  return { step: 0, id: d.id, was: d.n, n: d.n, sex: d.sex || "", photo: d.photo || "", breed: d.breed, breed2: d.breed2 || "", type2: d.type2 || "", mix: !!d.breed2, start: d.start || "", rest: [...(d.rest || [])], pic: d.pic || "", type: d.type, size: d.size, short: !!d.short, age: a, unit: u, age0: a + u, coat: d.coat, goals: { ...d.goals }, time: String(d.time), bite: d.bite ? "1" : "0" };
 }
 function saveDog() {
   const f = S.draft, old = f.id && S.rec.dogs[f.id], id = f.id || rid(), now = new Date();
   const birth = old && f.age0 === f.age + f.unit ? old.birth : ymd(new Date(now.getFullYear(), now.getMonth() - (f.unit === "y" ? +f.age * 12 : +f.age), 1));
-  const o = { ...(old || { at: Date.now(), stage: 0 }), n: f.n.trim(), sex: f.sex, photo: f.photo || "", breed: f.breed.trim(), breed2: f.mix ? f.breed2.trim() : "", type2: f.mix ? f.type2 : "", start: f.start || today(), rest: f.rest, lk: f.lk, type: f.type, size: f.size, short: f.short, birth, coat: f.coat || dogLook(f).coat, goals: f.goals, time: +f.time, bite: +f.bite };
+  const o = { ...(old || { at: Date.now(), stage: 0 }), n: f.n.trim(), sex: f.sex, photo: f.photo || "", breed: f.breed.trim(), breed2: f.mix ? f.breed2.trim() : "", type2: f.mix ? f.type2 : "", start: f.start || today(), rest: f.rest, pic: picId(f), type: f.type, size: f.size, short: f.short, birth, coat: picOf(picId(f)).c, goals: f.goals, time: +f.time, bite: +f.bite };
   const same = old && old.type === o.type && (old.type2 || "") === o.type2 && Object.keys(old.goals).sort().join() === Object.keys(o.goals).sort().join();
   if (!same) { // nouveaux objectifs : on garde les étapes faites et on recalcule la suite
     const kept = old ? old.plan.slice(0, old.stage) : [];
@@ -397,9 +398,9 @@ const ACT = {
   mix: () => { const f = S.draft; f.mix = !f.mix; if (!f.mix) { f.breed2 = ""; f.type2 = ""; } save(); render(); if (f.mix) $("#fb2").focus(); },
   new: () => { S.draft = S.draft && !S.draft.id && S.draft.rest ? S.draft : newDraft(); S.draft.step = 0; msg = ""; sel = {}; open({ v: "form" }); },
   edit: v => { S.draft = newDraft(dogs().find(d => d.id === v)); msg = ""; sel = {}; open({ v: "form" }); },
-  set: (v, k) => { S.draft[k] = v; msg = ""; save(); render(); }, lk: (v, k) => { S.draft.lk[k] = v; save(); render(); }, nophoto: () => { S.draft.photo = ""; save(); render(); },
+  set: (v, k) => { S.draft[k] = v; msg = ""; save(); render(); }, nophoto: () => { S.draft.photo = ""; save(); render(); },
   restday: v => { const f = S.draft; v = +v; f.rest = f.rest.includes(v) ? f.rest.filter(x => x !== v) : [...f.rest, v]; if (f.rest.length > 5) { f.rest = f.rest.filter(x => x !== v); toast("Garde au moins deux jours d'entraînement"); } save(); render(); },
-  breed: (v, k) => { const b = BREEDS.find(x => x.n === v), f = S.draft; Object.assign(f, k === "breed2" ? { breed2: v, type2: b.t } : { breed: v, type: b.t, size: b.s, coat: LOOK[v].coat }); f.lk = {}; f.short = [f.breed, f.breed2].some(n => (BREEDS.find(x => x.n === n) || {}).b); msg = ""; save(); render(); },
+  breed: (v, k) => { const b = BREEDS.find(x => x.n === v), f = S.draft; Object.assign(f, k === "breed2" ? { breed2: v, type2: b.t } : { breed: v, type: b.t, size: b.s }); f.pic = ""; f.coat = ""; f.short = [f.breed, f.breed2].some(n => (BREEDS.find(x => x.n === n) || {}).b); msg = ""; save(); render(); },
   goal: v => { const g = S.draft.goals; if (g[v]) delete g[v]; else if (Object.keys(g).length >= 3) return toast("Trois objectifs au maximum : retires-en un d'abord"); else g[v] = 2; save(); render(); },
   freq: (v, k) => { S.draft.goals[k] = +v; save(); render(); },
   nextstep: () => {
@@ -431,7 +432,6 @@ const ACT = {
 function doJoin(c) { S.code = c; pushAll(); save(); Sync.start(); swap({ v: "foyer" }); toast("Bienvenue dans le foyer"); }
 
 document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && ACT[b.dataset.a]) ACT[b.dataset.a](b.dataset.v, b.dataset.k); });
-document.addEventListener("toggle", e => { if (e.target.dataset && e.target.dataset.d) sel[e.target.dataset.d] = e.target.open; }, true);
 document.addEventListener("input", e => {
   const { f, o, n } = e.target.dataset, v = e.target.value;
   if (o && sel.off) { sel.off[o] = v; if (o === "from" && sel.off.to < v) { sel.off.to = v; $("#o2").value = v; } if (o === "from") $("#o2").min = v; }
@@ -452,7 +452,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && sh
 
 function fromHash() { const m = location.hash.match(/^#foyer-([a-z2-9]{24})$/); if (!m || !DB_URL) return false; try { history.replaceState({ v: "jour" }, "", location.pathname); } catch (e) {} if (m[1] === S.code) return false; msg = ""; open({ v: "join", code: m[1] }); return true; }
 addEventListener("hashchange", fromHash);
-if (S.draft && !S.draft.rest) S.draft = null; // brouillon d'une ancienne version
+if (S.draft && S.draft.pic == null) S.draft = null; // brouillon d'une ancienne version
 try { history.scrollRestoration = "manual"; } catch (e) {}
 hist("replaceState", V);
 if (!fromHash()) render();

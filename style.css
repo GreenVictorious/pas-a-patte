@@ -97,3 +97,9 @@ main.run{padding-bottom:40px}.p-run .scene{max-width:400px;justify-self:center}.
 .p-run .rate{gap:10px}.p-run .rate button{min-height:64px;border-radius:16px;background:#ffffff26}.p-run .rate [aria-pressed=true]{background:var(--sun);color:#14182b}.p-run textarea{background:#ffffff1a;border-color:#ffffff66;color:#fff}.p-run textarea::placeholder{color:#dbe4ff}.mini li{min-height:34px}.p-run .hint b{font-family:Gabarito}
 .end .dog{height:230px;width:auto!important;max-width:100%}
 .week i.off{width:14px;height:5px;border-radius:3px;border:0;background:var(--dim)}.week [aria-pressed=true] i.off{background:#fff}
+
+/* Version 5 : photos détourées */
+.dog{object-fit:contain;object-position:bottom;height:auto}.hero .dog{height:250px;max-width:94%;margin:10px 0 0;filter:drop-shadow(0 6px 10px #0004)}.pre .dog{height:210px;max-width:100%}.trio .dog{height:130px;width:31%;margin:0 0 -4px}
+svg.ph{background:#7fa3ff;border-radius:50%;flex:none;display:block}.pills svg.ph{width:34px;height:34px}.hits svg.ph{width:44px;height:44px}.lib.dogs button>svg.ph{width:64px;height:64px}
+.end svg.ph,.end img.ph{width:190px;height:190px;border-radius:50%;object-fit:cover;justify-self:center;border:6px solid var(--sun)}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}.pics button{background:var(--blue);border-radius:16px;height:110px;padding:8px;border:4px solid transparent}.pics img{width:100%;height:100%;object-fit:contain;display:block}.pics [aria-pressed=true]{border-color:var(--sun)}
